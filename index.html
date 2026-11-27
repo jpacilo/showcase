@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Understanding Search with the 8-Puzzle</title>
+    <meta name="description" content="An interactive explainer and benchmark of A* and other search algorithms on the 8-puzzle." />
+    <meta name="author" content="Joshua Paolo Acilo" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Understanding Search with the 8-Puzzle" />
+    <meta property="og:description" content="Step through A*, take its heuristics apart, and benchmark eight solvers on the 8-puzzle, all in your browser." />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cg fill='%232a78d6'%3E%3Crect x='1' y='1' width='8' height='8' rx='2'/%3E%3Crect x='11' y='1' width='8' height='8' rx='2'/%3E%3Crect x='21' y='1' width='8' height='8' rx='2'/%3E%3Crect x='1' y='11' width='8' height='8' rx='2'/%3E%3Crect x='21' y='11' width='8' height='8' rx='2'/%3E%3Crect x='1' y='21' width='8' height='8' rx='2'/%3E%3Crect x='11' y='21' width='8' height='8' rx='2'/%3E%3Crect x='21' y='21' width='8' height='8' rx='2'/%3E%3C/g%3E%3C/svg%3E" />
+    <script>
+        // Apply a saved theme before first paint to avoid a flash.
+        try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"
+        onload="renderMathInElement(document.body, { delimiters: [{ left: '\\[', right: '\\]', display: true }, { left: '\\(', right: '\\)', display: false }] })"></script>
+    <script type="module" src="js/main.js"></script>
+</head>
+<body>
+<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode">
+    <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 9.8A5.8 5.8 0 0 1 6.2 2.4a5.8 5.8 0 1 0 7.4 7.4Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    <svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+</button>
+<main>
+
+    <header class="intro">
+        <p class="eyebrow">Interactive explainer and benchmark</p>
+        <h1>Understanding search with the 8&#8209;puzzle</h1>
+        <p class="lede">
+            The 8-puzzle is a small, fully known search problem, which makes it a clean place to see why some
+            algorithms scale and others don't. Step through A*, take its heuristics apart, and benchmark
+            eight solvers, all running in your browser. New to search? Every term is explained in plain words in the
+            <a href="#glossary">glossary</a>.
+        </p>
+        <dl class="stat-row">
+            <div><dt>Reachable boards</dt><dd>181,440</dd></div>
+            <div><dt>Moves to solve the hardest board</dt><dd id="stat-hardest">30</dd></div>
+            <div><dt>Heuristics, three admissible</dt><dd>4</dd></div>
+            <div><dt>Solvers compared</dt><dd>8</dd></div>
+        </dl>
+    </header>
+
+    <!-- 1 · The puzzle ------------------------------------------------------ -->
+    <section id="puzzle" aria-labelledby="h-puzzle">
+        <h2 id="h-puzzle"><span class="num">1</span>The puzzle</h2>
+        <div class="cols">
+            <p>
+                Slide tiles into the gap until the board matches the goal. Each board is a node and each move is an edge,
+                so solving the puzzle means finding a shortest path in a graph of 181,440 nodes, where every node has two to four neighbours.
+            </p>
+            <p>
+                Only half of the 9! = 362,880 arrangements can reach a given goal. A move never changes the parity of
+                the tile order, so a board with the wrong parity is unsolvable, and the shuffle never deals one.
+            </p>
+        </div>
+
+        <div class="stage-card">
+            <div class="stage">
+                <span class="fig-label sl" id="start-label">Start</span>
+                <div id="start-board" class="board board-lg sb" role="grid" aria-label="Start board" aria-describedby="start-note" tabindex="0"></div>
+                <p class="fig-note sn" id="start-note">Click a tile next to the gap, or use the arrow keys. <span class="home-key">Blue</span> tiles are already in their goal cell.</p>
+
+                <div class="link" id="link" aria-live="polite">
+                    <div class="link-label" id="link-label"></div>
+                    <div class="link-track" aria-hidden="true"><div class="link-fill"></div></div>
+                    <div class="link-sub" id="link-sub"></div>
+                </div>
+
+                <span class="fig-label gl">Goal</span>
+                <div id="goal-board" class="board board-lg goal gb" aria-label="Goal board"></div>
+                <div class="gc">
+                    <span class="seg" role="radiogroup" aria-label="Goal configuration">
+                        <button role="radio" data-goal="spiral" aria-checked="true">Spiral</button>
+                        <button role="radio" data-goal="rowmajor" aria-checked="false">Row-major</button>
+                    </span>
+                </div>
+            </div>
+
+            <div class="stage-bar">
+                <div class="group">
+                    <button class="btn primary" id="play-solution">
+                        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.4 2.7a.6.6 0 0 0-.9.5Z" fill="currentColor"/></svg>
+                        <span>Play solution</span>
+                    </button>
+                    <button class="btn ghost" id="reset-solution" hidden>Reset</button>
+                </div>
+                <div class="group">
+                    <label class="field">
+                        Difficulty
+                        <input type="range" autocomplete="off" id="difficulty" min="1" max="30" value="18" aria-describedby="difficulty-out" />
+                        <output id="difficulty-out">18 moves</output>
+                    </label>
+                    <button class="btn" id="shuffle" title="Another board at this difficulty">
+                        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span>New board</span>
+                    </button>
+                    <label class="field">
+                        <span class="sr-only">Example puzzles</span>
+                        <select autocomplete="off" id="preset">
+                            <option value="">Examples</option>
+                            <option value="216408753|spiral">Example 1 · 18 moves</option>
+                            <option value="283164705|spiral">Example 2 · 5 moves</option>
+                            <option value="123450678|rowmajor">Example 3 · 13 moves</option>
+                        </select>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2 · A* --------------------------------------------------------------- -->
+    <section id="astar" aria-labelledby="h-astar">
+        <h2 id="h-astar"><span class="num">2</span>How A* searches</h2>
+        <div class="cols">
+            <div class="prose">
+                <p>
+                    A* (say “A-star”) <a class="cite" href="#ref-2">[2]</a> is best-first search ordered by \(f(n) = g(n) + h(n)\):
+                    the moves already made to reach board \(n\), plus a heuristic estimate of the moves still needed.
+                </p>
+                <p>
+                    It keeps two lists <a class="cite" href="#ref-4">[4]</a>. <b>OPEN</b> is the frontier: boards generated but not yet expanded, ordered by \(f\).
+                    <b>CLOSED</b> holds boards already expanded. Each iteration moves the lowest-\(f\) board from OPEN to
+                    CLOSED and generates its neighbours. If a neighbour turns up on a shorter path, its parent pointer is
+                    redirected, and a CLOSED board goes back on OPEN.
+                </p>
+                <p>
+                    The search stops when the goal is <i>removed</i> from OPEN, not when it is first generated.
+                    That ordering is what makes the returned path optimal.
+                </p>
+            </div>
+            <figure class="algo" aria-label="A* pseudocode">
+                <figcaption>Algorithm 1 · A* with OPEN and CLOSED lists</figcaption>
+<pre><span class="kw">input</span>  start s, goal t, heuristic h
+OPEN ← {s};  CLOSED ← ∅;  g(s) ← 0
+<span class="kw">while</span> OPEN ≠ ∅:
+    n ← argmin<sub>m ∈ OPEN</sub> g(m) + h(m)   <span class="cm">▷ ties: smaller h</span>
+    move n from OPEN to CLOSED
+    <span class="kw">if</span> n = t: <span class="kw">return</span> path to n via parents
+    <span class="kw">for</span> n′ <span class="kw">in</span> successors(n):
+        <span class="kw">if</span> n′ is new <span class="kw">or</span> g(n) + 1 &lt; g(n′):
+            g(n′) ← g(n) + 1;  parent(n′) ← n
+            put n′ on OPEN          <span class="cm">▷ reopens if on CLOSED</span>
+<span class="kw">return</span> failure</pre>
+            </figure>
+        </div>
+
+        <div class="viz" id="viz">
+            <div class="toolbar">
+                <label class="field">
+                    <span class="sr-only">Algorithm</span>
+                    <select autocomplete="off" id="viz-algo"></select>
+                </label>
+                <span class="transport" role="group" aria-label="Playback">
+                    <button class="icon" id="viz-first" title="Restart" aria-label="Restart">⏮</button>
+                    <button class="icon" id="viz-back" title="Step back ( , )" aria-label="Step back">‹</button>
+                    <button class="icon play" id="viz-play" title="Play / pause (space)" aria-label="Play">▶</button>
+                    <button class="icon" id="viz-fwd" title="Step forward ( . )" aria-label="Step forward">›</button>
+                    <button class="icon" id="viz-last" title="Jump to end" aria-label="Jump to end">⏭</button>
+                </span>
+                <label class="field">
+                    Speed
+                    <select autocomplete="off" id="viz-speed">
+                        <option value="2" selected>2 / s</option>
+                        <option value="8">8 / s</option>
+                        <option value="30">30 / s</option>
+                        <option value="120">120 / s</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="scrub">
+                <input type="range" autocomplete="off" id="viz-scrub" min="0" max="0" value="0" aria-label="Expansion step" />
+                <span class="scrub-label" id="viz-step"></span>
+            </div>
+
+            <div class="viz-body">
+                <div class="tree-wrap">
+                    <div class="legend" aria-hidden="true">
+                        <span><i class="k closed"></i>Closed</span>
+                        <span><i class="k open"></i>Open</span>
+                        <span><i class="k current"></i>Expanding</span>
+                        <span><i class="k path"></i>Solution path</span>
+                    </div>
+                    <canvas id="tree" aria-label="Search tree"></canvas>
+                    <div class="tooltip" id="tree-tip" hidden></div>
+                </div>
+                <aside class="viz-side">
+                    <div class="side-block">
+                        <h3 id="viz-now-title">Expanding</h3>
+                        <div class="now">
+                            <div id="viz-now-board" class="board board-sm"></div>
+                            <dl id="viz-now-vals" class="vals"></dl>
+                        </div>
+                    </div>
+                    <div class="side-block">
+                        <h3 id="viz-open-title">Next on OPEN</h3>
+                        <ol id="viz-open" class="openlist"></ol>
+                    </div>
+                    <dl class="stats" id="viz-stats"></dl>
+                </aside>
+            </div>
+            <p class="caption" id="viz-caption"></p>
+        </div>
+
+        <h3 class="sub">Why it works, and where it stops working</h3>
+        <div class="theory">
+            <article>
+                <h4>Admissibility gives optimality</h4>
+                <div class="eq">\[ 0 \le h(n) \le h^*(n) \quad \text{for all } n \]</div>
+                <p>
+                    If \(h\) never overestimates the true cost-to-go \(h^*\), the goal cannot leave OPEN on a worse path
+                    while a node on an optimal path, with \(f \le C^*\), is still waiting. When \(h\) is admissible but not
+                    consistent, this guarantee needs the reopening step.
+                </p>
+            </article>
+            <article>
+                <h4>Consistency means one expansion per board</h4>
+                <div class="eq">\[ h(n) \le c(n, n') + h(n'), \qquad h(t) = 0 \]</div>
+                <p>
+                    Then \(f\) never decreases along a path, so a board's \(g\) is already optimal when it reaches CLOSED and
+                    nothing is reopened. \(h_1\), \(h_2\) and LC satisfy this on every move. For this goal, \(h_3\) breaks it on
+                    <span data-stat="h3-inconsistent">63,356</span> boards.
+                </p>
+            </article>
+            <article>
+                <h4>The heuristic decides the work</h4>
+                <div class="eq">\[ \{\, n \;:\; g^*(n) + h(n) &lt; C^* \,\} \]</div>
+                <p>
+                    With a consistent \(h\), A* must expand every board in this set <a class="cite" href="#ref-5">[5]</a>, where \(C^*\) is the optimal cost. A larger
+                    admissible \(h\) shrinks the set. On Example 1 that is the difference between 1,109 expansions with
+                    \(h_1\) and 78 with LC.
+                </p>
+            </article>
+            <article>
+                <h4>Memory is the real limit</h4>
+                <div class="eq">\[ |\text{OPEN}| + |\text{CLOSED}| = O(b^{d}) \]</div>
+                <p>
+                    The two lists store every board generated. That is harmless here, but the 15-puzzle has about
+                    \(10^{13}\) states. IDA*, iterative-deepening A* <a class="cite" href="#ref-3">[3]</a>, drops both lists and keeps only the current path, \(O(d)\) memory,
+                    at the cost of re-expanding boards across iterations.
+                </p>
+            </article>
+        </div>
+    </section>
+
+    <!-- 3 · Heuristics --------------------------------------------------------- -->
+    <section id="heuristics" aria-labelledby="h-heur">
+        <h2 id="h-heur"><span class="num">3</span>What makes a good heuristic</h2>
+        <div class="cols">
+            <p>
+                A useful heuristic is cheap to compute and close to \(h^*\). Among admissible heuristics, a larger one
+                <b>dominates</b>: A* using it never expands a board the smaller one would skip <a class="cite" href="#ref-5">[5]</a>.
+                Below, each is applied to the start board: misplaced tiles (\(h_1\)), Manhattan distance (\(h_2\)), linear
+                conflict (LC) <a class="cite" href="#ref-1">[1]</a> and Nilsson's sequence score (\(h_3\)) <a class="cite" href="#ref-4">[4]</a>.
+            </p>
+            <div class="eq-block">
+                \[ h_1(n) \;\le\; h_2(n) \;\le\; h_{\mathrm{LC}}(n) \;\le\; h^*(n) \]
+                <p class="eq-note">Holds on all 181,440 boards, for either goal. Nilsson's \(h_3\) sits above \(h^*\) on all but
+                    <span data-stat="h3-under">4</span> of them for this goal.</p>
+            </div>
+        </div>
+
+        <div class="hcards" id="hcards"></div>
+
+        <figure class="chart-fig">
+            <figcaption>
+                <b>Mean heuristic value against true distance, over all 181,440 boards</b>
+                <span class="muted">A line above the diagonal overestimates. Dots mark the start board. On average h₃ runs
+                    <span data-stat="h3-ratio">1.9× to 10×</span> too high; the other three never cross.</span>
+            </figcaption>
+            <div class="legend" id="hchart-legend"></div>
+            <div class="chart" id="hchart"></div>
+        </figure>
+    </section>
+
+    <!-- 4 · Benchmark ----------------------------------------------------------- -->
+    <section id="benchmark" aria-labelledby="h-bench">
+        <h2 id="h-bench"><span class="num">4</span>Benchmark</h2>
+        <div class="cols">
+            <p>
+                Eight solvers run on the same boards in a Web Worker. <b>Expanded</b> counts boards taken off the frontier,
+                a proxy for work. <b>Peak memory</b> counts boards held at once. The effective branching factor \(b^*\)
+                normalises work by solution depth <a class="cite" href="#ref-5">[5]</a>, so a value near 1 means almost no wasted search.
+            </p>
+            <div class="eq-block">
+                \[ N + 1 = \sum_{i=0}^{d} \left(b^*\right)^i \]
+                <p class="eq-note">\(N\) is the number of boards expanded and \(d\) the optimal solution length.</p>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <table class="bench algos">
+                <caption>The solvers</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Algorithm</th>
+                        <th scope="col">Frontier</th>
+                        <th scope="col">Expands next</th>
+                        <th scope="col">Optimal</th>
+                        <th scope="col">Memory</th>
+                        <th scope="col">In one line</th>
+                    </tr>
+                </thead>
+                <tbody id="algo-table"></tbody>
+            </table>
+        </div>
+
+        <h3 class="sub">On the current puzzle</h3>
+        <div class="table-wrap">
+            <table class="bench" id="bench-now">
+                <thead>
+                    <tr>
+                        <th scope="col">Algorithm</th>
+                        <th scope="col" class="r">Moves</th>
+                        <th scope="col" class="bar-col">States expanded</th>
+                        <th scope="col" class="bar-col">Peak memory (states)</th>
+                        <th scope="col" class="r">Time</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <h3 class="sub">Across difficulty</h3>
+        <p class="caption-line" id="suite-desc"></p>
+        <div class="toolbar">
+            <span class="seg" role="radiogroup" aria-label="Metric" id="suite-metric">
+                <button role="radio" data-metric="expanded" aria-checked="true">Expanded</button>
+                <button role="radio" data-metric="memory" aria-checked="false">Memory</button>
+                <button role="radio" data-metric="ms" aria-checked="false">Time</button>
+                <button role="radio" data-metric="moves" aria-checked="false">Solution length</button>
+            </span>
+            <span class="divider" aria-hidden="true"></span>
+            <label class="field">
+                Instances per depth
+                <select autocomplete="off" id="suite-n">
+                    <option value="5" selected>5</option>
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                </select>
+            </label>
+            <button class="btn" id="suite-run">Re-run</button>
+            <span class="progress" id="suite-progress" aria-live="polite"></span>
+        </div>
+        <figure class="chart-fig">
+            <div class="legend interactive" id="suite-legend"></div>
+            <div class="chart" id="suite-chart"></div>
+        </figure>
+
+        <div class="table-wrap">
+            <table class="bench summary" id="suite-table">
+                <caption>Summary over all instances</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Algorithm</th>
+                        <th scope="col" class="r">Optimal</th>
+                        <th scope="col" class="r">Mean excess moves</th>
+                        <th scope="col" class="r">Median expanded</th>
+                        <th scope="col" class="r">Median b*</th>
+                        <th scope="col" class="r">Median memory</th>
+                        <th scope="col" class="r">Median time</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <details class="data">
+            <summary>Per-depth data</summary>
+            <div class="table-wrap"><table class="bench" id="suite-data"></table></div>
+        </details>
+    </section>
+
+    <!-- 5 · Glossary ------------------------------------------------------------ -->
+    <section id="glossary" aria-labelledby="h-gloss">
+        <h2 id="h-gloss"><span class="num">5</span>Glossary</h2>
+        <p class="caption-line">Every acronym and symbol on this page, in plain words.</p>
+        <div class="table-wrap">
+            <table class="bench gloss">
+                <thead>
+                    <tr><th scope="col">Term</th><th scope="col">Short for</th><th scope="col">In plain words</th></tr>
+                </thead>
+                <tbody>
+                    <tr class="group"><th colspan="3" scope="colgroup">The 8-puzzle</th></tr>
+                    <tr><th scope="row">8-puzzle</th><td class="full"></td><td>A 3×3 tray with eight numbered tiles and one empty cell. Slide tiles into the gap until the tray matches the goal picture.</td></tr>
+                    <tr><th scope="row">Board, state, node</th><td class="full"></td><td>One arrangement of the tiles. Picture every possible board as a town on a map, and every move as a road to a neighbouring town.</td></tr>
+                    <tr><th scope="row">Parity</th><td class="full"></td><td>Whether a board has an even or odd number of tile pairs in the wrong order. A move never changes it, so half of all boards can never reach the goal.</td></tr>
+                </tbody>
+                <tbody>
+                    <tr class="group"><th colspan="3" scope="colgroup">Search algorithms</th></tr>
+                    <tr><th scope="row">BFS</th><td class="full">Breadth-first search</td><td>Visit every board one move away, then every board two moves away, and so on, like ripples on a pond. Always finds a shortest solution, but has to remember a lot.</td></tr>
+                    <tr><th scope="row">DFS</th><td class="full">Depth-first search</td><td>Follow one road as far as it goes, and back up only at a dead end. Finds a solution, but usually a very long one.</td></tr>
+                    <tr><th scope="row">Greedy</th><td class="full">Greedy best-first search</td><td>Always step to the board that looks closest to the goal, and ignore how far you have already walked. Quick, but easily fooled.</td></tr>
+                    <tr><th scope="row">A*</th><td class="full">“A-star”</td><td>Pick the board with the smallest total of moves already made plus a guess of moves left. With an honest guess, the first solution it finishes is a shortest one.</td></tr>
+                    <tr><th scope="row">IDA*</th><td class="full">Iterative-deepening A*</td><td>A* that saves memory by forgetting. It searches with a move budget, and if that fails, raises the budget and starts over.</td></tr>
+                </tbody>
+                <tbody>
+                    <tr class="group"><th colspan="3" scope="colgroup">Search terms</th></tr>
+                    <tr><th scope="row">g(n)</th><td class="full">Cost so far</td><td>Moves made to reach board n from the start.</td></tr>
+                    <tr><th scope="row">h(n)</th><td class="full">Heuristic</td><td>A quick guess of the moves still needed from board n to the goal.</td></tr>
+                    <tr><th scope="row">f(n)</th><td class="full">g(n) + h(n)</td><td>The estimated length of a full solution through board n. A* always looks at the smallest f first.</td></tr>
+                    <tr><th scope="row">h*(n)</th><td class="full">True distance</td><td>The real fewest moves from n to the goal. The page knows it exactly for every board, which is how it grades the guesses.</td></tr>
+                    <tr><th scope="row">OPEN, CLOSED</th><td class="full">Frontier, explored set</td><td>OPEN is the to-do list: boards found but not yet examined. CLOSED is the done list: boards already examined.</td></tr>
+                    <tr><th scope="row">C*</th><td class="full">Optimal cost</td><td>The number of moves in a shortest solution.</td></tr>
+                    <tr><th scope="row">b*</th><td class="full">Effective branching factor</td><td>How many new boards per move the search effectively tried. 1 means it walked straight to the goal.</td></tr>
+                </tbody>
+                <tbody>
+                    <tr class="group"><th colspan="3" scope="colgroup">Heuristics</th></tr>
+                    <tr><th scope="row">h₁</th><td class="full">Misplaced tiles</td><td>Count the tiles that are not in their goal cell.</td></tr>
+                    <tr><th scope="row">h₂</th><td class="full">Manhattan distance</td><td>For each tile, count the rows and columns between it and its goal cell, like counting city blocks, and add them up.</td></tr>
+                    <tr><th scope="row">LC</th><td class="full">Linear conflict</td><td>Manhattan distance, plus 2 extra moves when two tiles in their goal row or column are in the wrong order and one has to step aside to let the other pass.</td></tr>
+                    <tr><th scope="row">h₃</th><td class="full">Nilsson's sequence score</td><td>Manhattan distance plus a penalty for tiles out of order around the edge. A sharp guide, but it overestimates.</td></tr>
+                    <tr><th scope="row">Admissible</th><td class="full"></td><td>The guess never says more moves than are really needed. That is what lets A* promise a shortest solution.</td></tr>
+                    <tr><th scope="row">Consistent</th><td class="full">Also “monotone”</td><td>One move never makes the guess drop by more than one. Then A* never has to go back to a board it already finished.</td></tr>
+                    <tr><th scope="row">Dominates</th><td class="full"></td><td>Of two admissible guesses, the one that is always at least as large. It is closer to the truth, so the search does less work.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 6 · References ---------------------------------------------------------- -->
+    <section id="references" aria-labelledby="h-refs">
+        <h2 id="h-refs"><span class="num">6</span>References</h2>
+        <ol class="refs">
+            <li id="ref-1">Hansson, O., Mayer, A., &amp; Yung, M. (1992). Criticizing solutions to relaxed models yields powerful admissible heuristics. <i>Information Sciences</i>, 63(3), 207–227. <a href="https://doi.org/10.1016/0020-0255(92)90070-O">doi:10.1016/0020-0255(92)90070-O</a></li>
+            <li id="ref-2">Hart, P. E., Nilsson, N. J., &amp; Raphael, B. (1968). A formal basis for the heuristic determination of minimum cost paths. <i>IEEE Transactions on Systems Science and Cybernetics</i>, 4(2), 100–107. <a href="https://doi.org/10.1109/TSSC.1968.300136">doi:10.1109/TSSC.1968.300136</a></li>
+            <li id="ref-3">Korf, R. E. (1985). Depth-first iterative-deepening: An optimal admissible tree search. <i>Artificial Intelligence</i>, 27(1), 97–109. <a href="https://doi.org/10.1016/0004-3702(85)90084-0">doi:10.1016/0004-3702(85)90084-0</a></li>
+            <li id="ref-4">Nilsson, N. J. (1980). <i>Principles of artificial intelligence</i>. Tioga.</li>
+            <li id="ref-5">Russell, S., &amp; Norvig, P. (2021). <i>Artificial intelligence: A modern approach</i> (4th ed.). Pearson.</li>
+        </ol>
+    </section>
+
+    <footer class="cols">
+        <p>
+            <b>About.</b> Made by <a href="https://github.com/jpacilo">@jpacilo</a>. This extends previous work done in UPD AIP.
+            It showcases performance of different search algorithms using open/closed lists in the eight puzzle, encapsulated in an interactive benchmark.
+        </p>
+        <p>
+            <b>Code.</b> Source on <a href="https://github.com/jpacilo/eight-puzzle">GitHub</a>, released under the MIT License.
+            Uses plain JavaScript and D3, no build step. Every solver runs in your browser.
+        </p>
+        <p>
+            <b>AI Usage.</b> <a href="https://github.com/jpacilo">@jpacilo</a> designed and implemented the core search algorithms and heuristics, originally written in Python.
+            They were ported to JavaScript, and the interactive app was built in collaboration with Claude Opus 5.
+        </p>
+        <p>
+            <b>Reproducibility.</b> The boards are drawn with a fixed seed of 42. Measured times are wall-clock
+            in browser, averaged over repeats for runs < 2 ms.
+        </p>
+    </footer>
+</main>
+</body>
+</html>

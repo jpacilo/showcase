@@ -1,3 +1,15 @@
+---
+title: Understanding search algorithms with the 8-puzzle
+emoji: 🧩
+colorFrom: blue
+colorTo: gray
+sdk: static
+app_file: index.html
+pinned: false
+license: mit
+short_description: Interactive benchmark of search algorithms on the 8-puzzle
+---
+
 # Understanding search algorithms with the 8-puzzle
 
 An interactive explainer and benchmark of heuristic search on the 8-puzzle. You can step through A*, take its heuristics apart tile by tile, and compare eight solvers against each other. Everything runs in the browser.

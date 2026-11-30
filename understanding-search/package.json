@@ -1,0 +1,14 @@
+{
+    "name": "eight-puzzle",
+    "version": "1.0.0",
+    "description": "Interactive explainer and benchmark of A* and other search algorithms on the 8-puzzle",
+    "private": true,
+    "type": "module",
+    "license": "MIT",
+    "author": "Joshua Paolo Acilo",
+    "scripts": {
+        "start": "python3 -m http.server 8000",
+        "test": "node --test \"tests/*.test.js\"",
+        "config": "node scripts/config.js"
+    }
+}

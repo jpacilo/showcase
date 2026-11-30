@@ -1,0 +1,6 @@
+# Experiments and tests. The page itself is static and needs none of this.
+# Exact versions used to produce the results (Python 3.12).
+numpy==2.5.5
+scipy==1.18.1
+torch==2.15.0
+pytest==9.2.0

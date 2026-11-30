@@ -1,0 +1,22 @@
+# Source material (originals, not published)
+/seed/
+
+# Downloaded CIFAR-10 (scripts/fetch_data.py)
+/.cifar/
+
+# Training artefacts: weights and logs. The per-run JSON in results/runs/ is kept.
+/runs/
+/logs/
+*.pt
+
+# Python
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/

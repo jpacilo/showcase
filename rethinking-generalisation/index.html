@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Re-thinking Generalisation in Deep Learning</title>
+    <meta name="description" content="An interactive replication of Zhang et al. (2017): a small Inception network memorises random labels on CIFAR-10, and what that means for theories of generalisation." />
+    <meta name="author" content="Joshua Paolo Acilo" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Re-thinking Generalisation in Deep Learning" />
+    <meta property="og:description" content="Networks that generalise well can also memorise pure noise. A replication of the randomisation tests on CIFAR-10, with the experiments behind every chart." />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cg fill='%232a78d6'%3E%3Crect x='2' y='9' width='5' height='12' rx='1.5'/%3E%3Crect x='9' y='4' width='5' height='22' rx='1.5'/%3E%3Crect x='16' y='4' width='5' height='22' rx='1.5'/%3E%3Crect x='23' y='11' width='5' height='8' rx='1.5'/%3E%3C/g%3E%3C/svg%3E" />
+    <script>
+        // Apply a saved theme before first paint to avoid a flash.
+        try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV" crossorigin="anonymous" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" integrity="sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqehneUG+vnGctmUb0ZY0l8" crossorigin="anonymous"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" integrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05" crossorigin="anonymous"
+        onload="renderMathInElement(document.body, { delimiters: [{ left: '\\[', right: '\\]', display: true }, { left: '\\(', right: '\\)', display: false }] })"></script>
+    <script type="module" src="js/main.js"></script>
+</head>
+<body>
+<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode">
+    <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 9.8A5.8 5.8 0 0 1 6.2 2.4a5.8 5.8 0 1 0 7.4 7.4Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    <svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+</button>
+<main>
+
+    <header class="intro">
+        <p class="eyebrow">Interactive replication and explainer</p>
+        <h1>Re-thinking generalisation in deep learning</h1>
+        <p class="lede">
+            A small Inception network (called MiniGoogLeNet) with 1.65 million parameters learns CIFAR-10 <a class="cite" href="#ref-10">[10]</a> and reaches
+            <span data-claim="true_test">85.9%</span> accuracy on images it has never seen. Train the same network,
+            on the same images with labels drawn at random, and it still gets <span data-claim="rand_train">99.96%</span> of
+            its training set right, while test accuracy drops. Zhang et al. <a class="cite" href="#ref-1">[1]</a>
+            used this randomisation test to argue that the usual explanations for why deep networks generalise
+            cannot be the whole story. This report reproduces their CIFAR-10 experiments with a small Inception network and an MLP, and adds a few more experiments to corroborate that argument.
+            Every chart is drawn from experiment logs produced by the Python code in the repository. Terms are in the <a href="#glossary">glossary</a>.
+        </p>
+        <dl class="stat-row">
+            <div><dt>Parameters in MiniGoogLeNet</dt><dd data-claim="params_bn">1,652,826</dd></div>
+            <div><dt>Training accuracy on random labels</dt><dd data-claim="rand_train">99.96%</dd></div>
+            <div><dt>Test accuracy on random labels (chance is 10%)</dt><dd data-claim="rand_test">10.0%</dd></div>
+            <div><dt>Networks trained for this page</dt><dd data-claim="n_networks">24</dd></div>
+        </dl>
+    </header>
+
+    <!-- 1 · The question ------------------------------------------------------- -->
+    <section id="question" aria-labelledby="h-question">
+        <h2 id="h-question"><span class="num">1</span>The question</h2>
+        <div class="cols">
+            <p>
+                A model generalises when its error on new data is close to its error on the data it was trained on.
+                Deep networks often have far more parameters than training examples and yet generalise well. The classical explanation
+                is called <b>capacity</b>: a model that can only represent a limited range of functions cannot overfit by much, and regularisation
+                keeps that range small <a class="cite" href="#ref-4">[4]</a>.
+            </p>
+            <p>
+                The <b>randomisation test</b> keeps the network configuration and every hyperparameter fixed, and changes only the
+                training data, by replacing the labels or the images with noise. If this network can fit pure noise, then “it can only represent so
+                much” cannot be the reason it does well on real data.
+            </p>
+        </div>
+
+        <h3 class="sub">Ways to destroy the signal</h3>
+        <p class="caption-line">Every variant keeps the images’ format and the label set. Only the relationship between them changes. One test image under each:</p>
+        <div class="rand-strip" id="rand-strip"></div>
+    </section>
+
+    <!-- 2 · The network ------------------------------------------------------------ -->
+    <section id="network" aria-labelledby="h-network">
+        <h2 id="h-network"><span class="num">2</span>The network and its inputs</h2>
+        <div class="cols">
+            <p>
+                <b>MiniGoogLeNet</b> is the small Inception network of the paper’s Figure 3 <a class="cite" href="#ref-1">[1]</a>,
+                built from GoogLeNet’s idea of parallel filter sizes <a class="cite" href="#ref-6">[6]</a>. It has three building blocks.
+                A <b>Conv module</b> is a convolution, then batch normalisation <a class="cite" href="#ref-8">[8]</a>, then a ReLU.
+                An <b>Inception module</b> runs a 1×1 and a 3×3 Conv module side by side and stacks their outputs.
+                A <b>Downsample module</b> runs a stride-2 Conv module beside a stride-2 max pool.
+            </p>
+            <p>
+                Without batch norm the network has <span data-claim="params_no_bn">1,649,402</span> weights, the exact count the paper reports.
+                Batch norm’s scale and shift add <span data-claim="bn_extra">3,424</span> more. Click a block to see how its output size follows from
+                the kernel, stride and padding.
+            </p>
+        </div>
+
+        <div class="panel arch" id="arch">
+            <div class="arch-scroll"><svg id="arch-svg" aria-label="MiniGoogLeNet blocks"></svg></div>
+            <div class="arch-detail" id="arch-detail" aria-live="polite"></div>
+        </div>
+        <details class="data">
+            <summary>Every layer, with sizes and parameter counts</summary>
+            <div class="table-wrap"><table class="bench" id="arch-table"></table></div>
+        </details>
+
+        <h3 class="sub">Preprocessing</h3>
+        <p class="caption-line">
+            As in the paper’s setup <a class="cite" href="#ref-1">[1]</a>, each 32×32 image is scaled to [0, 1], centre-cropped to 28×28 and
+            standardised on its own: subtract the image’s mean, divide by its standard deviation. Pick an image:
+        </p>
+        <div class="panel pre">
+            <div class="thumbs" id="pre-thumbs" role="group" aria-label="Pick a test image"></div>
+            <div class="pre-body">
+                <div class="stages" id="pre-stages"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3 · Fitting random labels -------------------------------------------------- -->
+    <section id="random-labels" aria-labelledby="h-random">
+        <h2 id="h-random"><span class="num">3</span>Networks fit random labels</h2>
+        <div class="cols">
+            <p>
+                The paper’s main finding is that <b>deep neural networks easily fit random labels</b>. The MiniGoogLeNet was trained
+                with the paper’s CIFAR-10 settings, SGD with momentum 0.9 and learning rate 0.1 decayed ×0.95 per epoch, batch size 128,
+                no regularisation. Each run stopped when an epoch reached 99.9% training accuracy.
+            </p>
+            <p>
+                Every variant was memorised. On true labels the network reached 99% training accuracy after
+                <span data-claim="true_fit_k">5.5k</span> steps. On random labels it took <span data-claim="rand_fit_k">17.6k steps</span>,
+                <span data-claim="rand_fit_ratio">3.2×</span> longer, with no change to the learning rate schedule. Once fitting starts, it is quick.
+            </p>
+        </div>
+        <dl class="kpis" style="margin-bottom: 28px">
+            <div><dd data-claim="true_test">85.9%</dd><dt>Test accuracy, true labels (paper: 85.75%)</dt></div>
+            <div><dd data-claim="rand_train_eval">99.96%</dd><dt>Training accuracy, random labels</dt></div>
+            <div><dd data-claim="gauss_train_eval">100.00%</dd><dt>Training accuracy, Gaussian noise images</dt></div>
+        </dl>
+
+        <figure class="chart-fig panel">
+            <figcaption>
+                <b>Training loss of MiniGoogLeNet under each randomisation</b>
+                <span class="muted">Mean cross-entropy over windows of 50 steps. Random labels sit on the starting plateau (log 10 ≈ 2.30) the longest,
+                    then fall to zero like the others. Click a legend entry to hide it.</span>
+            </figcaption>
+            <div class="legend interactive" id="fig1a-legend"></div>
+            <div class="chart" id="fig1a"></div>
+        </figure>
+
+        <div class="cols">
+            <p>
+                <b>Partially corrupted labels.</b> With probability \(p\), each training label is replaced by a class drawn uniformly at random.
+                The network fits every level of corruption. As \(p\) grows, fitting takes longer and test error climbs steadily towards the
+                90% of random guessing. The network extracts whatever signal is left and memorises the rest. A 1-hidden-layer MLP network
+                is shown for comparison.
+            </p>
+            <p>
+                <b>Randomised inputs.</b> Shuffled pixels use one fixed permutation for every image, so the classes are still learnable, just
+                without spatial structure. The network reaches <span data-claim="shuffled_test">52.6%</span> test accuracy on them. Random pixels
+                permute each image differently, leaving only its colour histogram, and still give a <span data-claim="randpix_test">35.3%</span>.
+                The Gaussian images carry no signal at all, at <span data-claim="gauss_test">9.9%</span>.
+            </p>
+        </div>
+        <div class="two-up">
+            <figure class="chart-fig">
+                <figcaption><b>Time to fit, relative to true labels</b>
+                    <span class="muted">Steps until an epoch reaches 99% training accuracy, divided by the same for true labels. Missing points did not reach 99%.</span></figcaption>
+                <div class="legend" id="fig1-legend"></div>
+                <div class="chart" id="fig1b"></div>
+            </figure>
+            <figure class="chart-fig">
+                <figcaption><b>Test error after training</b>
+                    <span class="muted">Training error is near zero throughout, so the test error is also the generalisation gap.</span></figcaption>
+                <div class="legend" id="fig1c-legend"></div>
+                <div class="chart" id="fig1c"></div>
+            </figure>
+        </div>
+        <details class="data">
+            <summary>Show per-run data</summary>
+            <div class="table-wrap"><table class="bench" id="runs-table"></table></div>
+        </details>
+
+        <h3 class="sub">What each network learned</h3>
+        <p class="caption-line">
+            Two copies of MiniGoogLeNet, one trained on true labels and one on random labels, applied to the same images. On training images
+            the random-label network reproduces the arbitrary label it was given. On test images it guesses. Click an image.
+        </p>
+        <div class="panel">
+            <div class="toolbar">
+                <span class="seg" role="radiogroup" aria-label="Image set" id="ex-set">
+                    <button role="radio" data-set="train" aria-checked="true">Training images</button>
+                    <button role="radio" data-set="test" aria-checked="false">Test images</button>
+                </span>
+                <span class="legend" id="ex-legend" style="margin: 0"></span>
+            </div>
+            <div class="explorer">
+                <div>
+                    <div class="ex-grid" id="ex-grid" role="group" aria-label="Images"></div>
+                    <p class="caption" id="ex-caption"></p>
+                </div>
+                <div class="ex-detail" id="ex-detail" aria-live="polite"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4 · Signal first ------------------------------------------------------------ -->
+    <section id="signal-first" aria-labelledby="h-signal">
+        <h2 id="h-signal"><span class="num">4</span>Signal first, noise later</h2>
+        <div class="cols">
+            <p>
+                Fitting everything in the end does not mean fitting everything at once. With corrupted labels the network gets the
+                clean examples right first, ones whose label is still the true class. The corrupted ones come later, one by one, by memorisation.
+                Arpit et al. <a class="cite" href="#ref-3">[3]</a> describe this pattern. The chart below splits training accuracy by example type.
+            </p>
+            <p>
+                Test accuracy tracks the clean examples. It peaks while the network is still mostly learning patterns, then falls as it starts
+                memorising noise. At \(p = 0.4\) it peaks at <span data-claim="c40_peak">72.8%</span> in epoch <span data-claim="c40_peak_epoch">7</span>
+                and ends at <span data-claim="c40_final">54.9%</span>. This is the case for early stopping. Choosing the stopping point needs a
+                validation set separate from the test set.
+            </p>
+        </div>
+        <div class="panel">
+            <div class="toolbar">
+                <span class="field">Label corruption \(p\)</span>
+                <span class="seg" role="radiogroup" aria-label="Label corruption" id="mem-p"></span>
+            </div>
+            <figure class="chart-fig" style="margin: 0">
+                <div class="legend" id="mem-legend"></div>
+                <div class="chart" id="mem-chart"></div>
+            </figure>
+            <p class="caption" id="mem-caption"></p>
+        </div>
+    </section>
+
+    <!-- 5 · Bounds --------------------------------------------------------------------- -->
+    <section id="bounds" aria-labelledby="h-bounds">
+        <h2 id="h-bounds"><span class="num">5</span>Why capacity can’t be the explanation</h2>
+        <div class="cols flow">
+            <p>
+                The classical generalisation bounds, built on measures such as the Rademacher complexity <a class="cite" href="#ref-4">[4]</a> or VC dimension,
+                ask how many different labellings a network can produce on the training set. 
+            </p>
+            
+            <p>
+                They look at the architecture, and not at the labels.
+                Section 3 showed that the network can produce essentially any labelling, noise included. So any bound must give the same
+                guarantee to the network that tests at <span data-claim="true_test">85.9%</span> and to the network that tests at chance. A bound that
+                cannot tell those two apart cannot explain why one of them generalises. The bounds based on the stability of the training algorithm <a class="cite" href="#ref-5">[5]</a> run into the same problem; the algorithm is
+                identical in both of the cases. The underlying explanation has to involve what these measures leave out, the data and which of the possible fits training ends up choosing.
+            </p>
+        </div>
+
+        <h3 class="sub">How a network can fit anything</h3>
+        <div class="cols">
+            <p>
+                <b>Theorem 1</b>: a two-layer ReLU network with \(2n + d\) weights can take
+                any values on any \(n\) distinct points in \(d\) dimensions. Project the points onto a random direction and put one ReLU kink
+                before the first point and one between each pair of neighbours, \(n\) in all. Each kink only affects the points to its right, so the weights can be solved one at a time, left to
+                right. Try it on points in the plane.
+            </p>
+            <div class="eq-block">
+                \[ c(x) = \sum_{j=1}^{n} w_j \max\{\langle a, x\rangle - b_j,\, 0\} \]
+                <p class="eq-note">Kink \(b_1\) sits below the first projected point, every other \(b_j\) halfway between two neighbours. The weights are the direction \(a\) (\(d\) of them),
+                    the kinks \(b\) (\(n\)) and the output weights \(w\) (\(n\)).</p>
+            </div>
+        </div>
+        <div class="panel thm">
+            <figure class="chart-fig" style="margin: 0">
+                <div class="toolbar" style="margin-top: 0">
+                    <label class="field">Points \(n\)
+                        <input type="range" autocomplete="off" id="thm-n" min="2" max="12" value="7" aria-describedby="thm-n-out" />
+                        <output id="thm-n-out">7</output>
+                    </label>
+                    <button class="btn" id="thm-new" type="button">
+                        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span>New points and labels</span>
+                    </button>
+                </div>
+                <div class="chart" id="thm-chart"></div>
+                <p class="caption" id="thm-caption"></p>
+            </figure>
+            <div>
+                <h3>The same construction on CIFAR-10</h3>
+                <p class="note" style="margin-top: 0">Flattened, preprocessed images (\(d = 2352\)). The labels 0 to 9 are fitted as numbers and the output rounded.</p>
+                <div class="table-wrap"><table class="bench" id="thm-table"></table></div>
+                <p class="note">The construction memorises true labels just as exactly as random ones, and still scores chance on the test set, with weights
+                    as large as <span data-claim="thm_max_w">7.6 × 10⁸</span>. Being able to fit the sample says nothing about which fit training will find.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6 · Regularisation -------------------------------------------------------------- -->
+    <section id="regularisation" aria-labelledby="h-reg">
+        <h2 id="h-reg"><span class="num">6</span>Regularisation helps, but is not the reason</h2>
+        <div class="cols flow">
+            <p>
+                If neural network architecture does not limit the capacity enough, perhaps regularisation does. Explicit regularisers change the training
+                objective or data: weight decay (\(\ell_2\) penalty on the weights), data augmentation (random 28×28 crops instead of the
+                centre crop) and dropout <a class="cite" href="#ref-7">[7]</a>. Implicit ones are side effects of how training is done:
+                batch normalisation, early stopping and SGD itself.
+            </p>
+            <p>
+                The paper’s verdict is that explicit regularisation <b>may improve generalisation but is neither necessary nor by itself sufficient</b>.
+                With every explicit regulariser off, MiniGoogLeNet still reaches <span data-claim="true_test">85.9%</span>. Weight decay lifts that to
+                <span data-claim="wd_test">87.5%</span> and random crops to <span data-claim="crop_test">89.1%</span>: useful, but not the
+                difference between learning and memorising. Nor does weight decay prevent memorisation; turned on, the network still fits random labels
+                (<span data-claim="randwd_train">99.96%</span> training accuracy). It only takes longer: training accuracy does not pass 20% until
+                epoch <span data-claim="randwd_onset">43</span> (epoch <span data-claim="rand_onset">25</span> without it), and fitting needs <span data-claim="randwd_fit_ratio">1.4×</span> the steps it needs without
+                weight decay. This matches one of the paper’s key findings, that memorisation is <q>qualitatively unaffected by explicit regularization</q>
+                <a class="cite" href="#ref-1">[1]</a>. An earlier version of this project, with a different setup (batch size 16, learning rate 0.01, 20 epochs), found the
+                same for dropout: test accuracy moved by under two points, from <span data-claim="d00">86.04%</span> without it to
+                <span data-claim="d09">84.40%</span> at rate 0.9.
+            </p>
+        </div>
+        <div class="table-wrap">
+            <table class="bench" id="reg-table">
+                <caption>MiniGoogLeNet on CIFAR-10 with regularisers switched on and off</caption>
+            </table>
+        </div>
+        <p class="caption">Weight decay is 5 × 10⁻⁴. True-label runs with augmentation or weight decay were capped at 40 epochs.
+            “Paper” is the matching row of Table 1 (Inception).</p>
+    </section>
+
+    <!-- 7 · Linear models ------------------------------------------------------------- -->
+    <section id="linear" aria-labelledby="h-linear">
+        <h2 id="h-linear"><span class="num">7</span>Implicit regularisation in linear models</h2>
+        <div class="cols flow">
+            <p>
+                With more features than examples, a linear model can fit the training data exactly in infinitely many ways. Gradient descent
+                started from zero picks one: the <b>minimum-norm</b> solution, the one with the smallest weights. A kernel does the same with a
+                similarity score between images in place of pixels. A Gaussian kernel on preprocessed CIFAR-10, with no regularisation, fits every
+                training label and reaches <span data-claim="kernel_20k">49.6%</span> test accuracy from <span data-claim="kernel_n_max">20,000</span>
+                images (the paper reports 54% with a Gaussian kernel on raw pixels). Random labels are fitted just as exactly, but need
+                <span data-claim="kernel_norm_ratio">1.26×</span> the norm. Unlike capacity, the size of the solution depends on the labels. The paper
+                warns it is only a clue; on MNIST, preprocessing that halves the test error raises the norm from 220 to 390.
+            </p>
+        </div>
+        <figure class="chart-fig panel">
+            <figcaption><b>Test accuracy of exact kernel interpolation</b><span class="muted">Training accuracy, checked on 500 training images per run, is 100% in every case. The kernel’s
+                width is set from the median distance between images, without looking at labels.</span></figcaption>
+            <div class="legend" id="kernel-legend"></div>
+            <div class="chart" id="kernel-acc"></div>
+        </figure>
+
+    </section>
+
+    <!-- 8 · Takeaways ------------------------------------------------------------------- -->
+    <section id="takeaways" aria-labelledby="h-take">
+        <h2 id="h-take"><span class="num">8</span>What it adds up to</h2>
+        <div class="theory">
+            <article>
+                <h4>Capacity is not the constraint</h4>
+                <p>The same network that reaches <span data-claim="true_test">85.9%</span> on CIFAR-10 memorises random labels, shuffled pixels
+                    and Gaussian noise. Whatever explains its generalisation must depend on the data, because the network is the same in every case.</p>
+            </article>
+            <article>
+                <h4>Optimisation is easy, even on noise</h4>
+                <p>SGD with unchanged settings drives the training loss to zero on random labels in a small constant factor more steps. So
+                    the reason training is easy cannot be the reason the result generalises.</p>
+            </article>
+            <article>
+                <h4>Regularisers are tuning knobs</h4>
+                <p>Weight decay, augmentation and dropout each move test accuracy by a few points at most. Removing all of them does not
+                    make the network fail to generalise, and adding them does not stop it memorising: weight decay here, random crops and augmentation in the paper
+                    <a class="cite" href="#ref-1">[1]</a>.</p>
+            </article>
+            <article>
+                <h4>The algorithm picks the solution</h4>
+                <p>Among the many fits to a sample, gradient methods find particular ones, such as the minimum-norm interpolant in the linear case.
+                    Later work on data-dependent bounds <a class="cite" href="#ref-9">[9]</a> and the implicit bias of SGD
+                    builds on this. The authors’ own retrospective <a class="cite" href="#ref-2">[2]</a> reviews what has been learnt since.</p>
+            </article>
+        </div>
+    </section>
+
+    <!-- 9 · Glossary --------------------------------------------------------------------- -->
+    <section id="glossary" aria-labelledby="h-gloss">
+        <h2 id="h-gloss"><span class="num">9</span>Glossary</h2>
+        <p class="caption-line">The main terms and symbols on this page, in plain words.</p>
+        <div class="table-wrap">
+            <table class="bench gloss">
+                <thead>
+                    <tr><th scope="col">Term</th><th scope="col">Short for</th><th scope="col">In plain words</th></tr>
+                </thead>
+                <tbody>
+                    <tr class="group"><th colspan="3" scope="colgroup">Data and training</th></tr>
+                    <tr><th scope="row">CIFAR-10</th><td class="full"></td><td>60,000 small colour photos (32×32 pixels) in ten classes such as cat, ship and truck. 50,000 are for training and 10,000 for testing.</td></tr>
+                    <tr><th scope="row">Training / test set</th><td class="full"></td><td>The examples the model learns from, and a separate set it never sees during training, used to check whether it learnt something general.</td></tr>
+                    <tr><th scope="row">Epoch, step</th><td class="full"></td><td>A step is one update of the weights from a small batch of examples. An epoch is one pass over the whole training set (391 steps of 128 images here).</td></tr>
+                    <tr><th scope="row">SGD</th><td class="full">Stochastic gradient descent</td><td>Nudge every weight a little downhill on the error, using one small random batch at a time. Momentum keeps part of the previous nudge.</td></tr>
+                    <tr><th scope="row">Learning rate</th><td class="full"></td><td>How big each nudge is. Here it shrinks by 5% after every epoch.</td></tr>
+                    <tr><th scope="row">Softmax</th><td class="full"></td><td>Turns a network’s ten raw outputs into probabilities that are positive and add up to 1.</td></tr>
+                    <tr><th scope="row">Cross-entropy loss</th><td class="full"></td><td>The training error being minimised: low when the model puts high probability on the right class. Guessing uniformly among ten classes gives log 10 ≈ 2.30.</td></tr>
+                </tbody>
+                <tbody>
+                    <tr class="group"><th colspan="3" scope="colgroup">The network</th></tr>
+                    <tr><th scope="row">Convolution</th><td class="full"></td><td>Slide a small grid of weights (1×1 or 3×3 here) across the image and record how strongly each patch matches it. Each filter produces one channel.</td></tr>
+                    <tr><th scope="row">Stride, padding</th><td class="full"></td><td>Stride is how far the filter jumps between positions. Padding adds a border of zeros around the input. The 3×3 branch of each Inception module is padded so its output keeps the input’s size; the stem and downsample modules are not, so they shrink the map.</td></tr>
+                    <tr><th scope="row">ReLU</th><td class="full">Rectified linear unit</td><td>Keep positive values, replace negative ones by zero. The bend at zero is what lets networks represent more than straight lines.</td></tr>
+                    <tr><th scope="row">Max pool</th><td class="full"></td><td>Keep only the largest value in each small window, shrinking the image.</td></tr>
+                    <tr><th scope="row">Global average pool</th><td class="full"></td><td>Average each channel over the whole map, leaving one number per channel for the final layer (“fc”, fully connected).</td></tr>
+                    <tr><th scope="row">Batch norm</th><td class="full">Batch normalisation</td><td>Rescale each channel to mean 0 and spread 1 across the current batch, then let the network learn its own scale and shift. Makes training more stable.</td></tr>
+                    <tr><th scope="row">Inception module</th><td class="full"></td><td>Run filters of different sizes in parallel and stack their outputs, so the network can pick the scale that works.</td></tr>
+                    <tr><th scope="row">MLP 1×512</th><td class="full">Multi-layer perceptron</td><td>The simplest neural network here: the flattened image goes into one layer of 512 ReLU units, then out to ten class scores.</td></tr>
+                </tbody>
+                <tbody>
+                    <tr class="group"><th colspan="3" scope="colgroup">Generalisation</th></tr>
+                    <tr><th scope="row">Generalisation gap</th><td class="full"></td><td>Test error minus training error. Small means what was learnt carries over to new data.</td></tr>
+                    <tr><th scope="row">Randomisation test</th><td class="full"></td><td>Keep everything about an experiment fixed but scramble the data, to see which results depend on real structure.</td></tr>
+                    <tr><th scope="row">Label corruption p</th><td class="full"></td><td>The chance that each training label is replaced by a random class. At p = 1 every label is random.</td></tr>
+                    <tr><th scope="row">VC dimension, Rademacher complexity</th><td class="full"></td><td>Two classical ways to measure capacity: roughly, how many different labellings of the training set the model can produce, and how well it can fit random coin flips.</td></tr>
+                    <tr><th scope="row">Stability</th><td class="full"></td><td>How little the trained model changes when one training example is swapped for another.</td></tr>
+                    <tr><th scope="row">Memorisation</th><td class="full"></td><td>Getting training examples right by storing them individually rather than by a rule that would also work on new examples.</td></tr>
+                    <tr><th scope="row">Capacity</th><td class="full"></td><td>How rich a set of functions a model can represent. Classical theory says more capacity needs more data.</td></tr>
+                    <tr><th scope="row">Regulariser</th><td class="full"></td><td>Anything added to training to discourage overly complex fits. Explicit ones are deliberate, such as weight decay. Implicit ones are side effects, such as SGD’s preferences.</td></tr>
+                    <tr><th scope="row">Weight decay</th><td class="full">\(\ell_2\) regularisation</td><td>Add a penalty for large weights, pulling every weight slightly towards zero at each step.</td></tr>
+                    <tr><th scope="row">Dropout</th><td class="full"></td><td>During training, switch off a random fraction of units at each step so the network cannot rely on any single one.</td></tr>
+                    <tr><th scope="row">Data augmentation</th><td class="full"></td><td>Show slightly altered copies of the training images (here, shifted crops) so the model learns to ignore those changes.</td></tr>
+                    <tr><th scope="row">Early stopping</th><td class="full"></td><td>Stop training when accuracy on held-out data stops improving, before the model memorises noise.</td></tr>
+                </tbody>
+                <tbody>
+                    <tr class="group"><th colspan="3" scope="colgroup">Linear models</th></tr>
+                    <tr><th scope="row">Interpolation</th><td class="full"></td><td>Fitting every training example exactly, with zero training error.</td></tr>
+                    <tr><th scope="row">Minimum-norm solution</th><td class="full"></td><td>Of all the weight vectors that fit the data exactly, the one with the smallest length. Usually the smoothest.</td></tr>
+                    <tr><th scope="row">Kernel</th><td class="full"></td><td>A similarity score between every pair of training examples. Fitting with a kernel is like using an enormous set of features without ever writing them down.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 10 · References -------------------------------------------------------------------- -->
+    <section id="references" aria-labelledby="h-refs">
+        <h2 id="h-refs"><span class="num">10</span>References</h2>
+        <ol class="refs">
+            <li id="ref-1">Zhang, C., Bengio, S., Hardt, M., Recht, B., &amp; Vinyals, O. (2017). Understanding deep learning requires rethinking generalization. <i>International Conference on Learning Representations (ICLR)</i>. <a href="https://doi.org/10.48550/arXiv.1611.03530">doi:10.48550/arXiv.1611.03530</a></li>
+            <li id="ref-2">Zhang, C., Bengio, S., Hardt, M., Recht, B., &amp; Vinyals, O. (2021). Understanding deep learning (still) requires rethinking generalization. <i>Communications of the ACM</i>, 64(3), 107–115. <a href="https://doi.org/10.1145/3446776">doi:10.1145/3446776</a></li>
+            <li id="ref-3">Arpit, D., Jastrzębski, S., Ballas, N., Krueger, D., Bengio, E., Kanwal, M. S., Maharaj, T., Fischer, A., Courville, A., Bengio, Y., &amp; Lacoste-Julien, S. (2017). A closer look at memorization in deep networks. <i>Proceedings of the 34th International Conference on Machine Learning</i>, PMLR 70, 233–242. <a href="https://proceedings.mlr.press/v70/arpit17a.html">proceedings.mlr.press/v70/arpit17a</a></li>
+            <li id="ref-4">Bartlett, P. L., &amp; Mendelson, S. (2002). Rademacher and Gaussian complexities: Risk bounds and structural results. <i>Journal of Machine Learning Research</i>, 3, 463–482. <a href="https://www.jmlr.org/papers/v3/bartlett02a.html">jmlr.org/papers/v3/bartlett02a</a></li>
+            <li id="ref-5">Bousquet, O., &amp; Elisseeff, A. (2002). Stability and generalization. <i>Journal of Machine Learning Research</i>, 2, 499–526. <a href="https://www.jmlr.org/papers/v2/bousquet02a.html">jmlr.org/papers/v2/bousquet02a</a></li>
+            <li id="ref-6">Szegedy, C., Liu, W., Jia, Y., Sermanet, P., Reed, S., Anguelov, D., Erhan, D., Vanhoucke, V., &amp; Rabinovich, A. (2015). Going deeper with convolutions. <i>IEEE Conference on Computer Vision and Pattern Recognition (CVPR)</i>, 1–9. <a href="https://doi.org/10.1109/CVPR.2015.7298594">doi:10.1109/CVPR.2015.7298594</a></li>
+            <li id="ref-7">Srivastava, N., Hinton, G., Krizhevsky, A., Sutskever, I., &amp; Salakhutdinov, R. (2014). Dropout: A simple way to prevent neural networks from overfitting. <i>Journal of Machine Learning Research</i>, 15(56), 1929–1958. <a href="https://jmlr.org/papers/v15/srivastava14a.html">jmlr.org/papers/v15/srivastava14a</a></li>
+            <li id="ref-8">Ioffe, S., &amp; Szegedy, C. (2015). Batch normalization: Accelerating deep network training by reducing internal covariate shift. <i>Proceedings of the 32nd International Conference on Machine Learning</i>, PMLR 37, 448–456. <a href="https://proceedings.mlr.press/v37/ioffe15.html">proceedings.mlr.press/v37/ioffe15</a></li>
+            <li id="ref-9">Dziugaite, G. K., &amp; Roy, D. M. (2017). Computing nonvacuous generalization bounds for deep (stochastic) neural networks with many more parameters than training data. <i>Conference on Uncertainty in Artificial Intelligence (UAI)</i>. <a href="https://doi.org/10.48550/arXiv.1703.11008">doi:10.48550/arXiv.1703.11008</a></li>
+            <li id="ref-10">Krizhevsky, A. (2009). <i>Learning multiple layers of features from tiny images</i> (Technical report). University of Toronto. <a href="https://www.cs.toronto.edu/~kriz/learning-features-2009-TR.pdf">cs.toronto.edu/~kriz/learning-features-2009-TR.pdf</a></li>
+        </ol>
+    </section>
+
+    <footer class="cols">
+        <p>
+            <b>About.</b> Made by <a href="https://github.com/jpacilo">@jpacilo</a>. This extends my previous work done at UP Diliman
+            which is a PyTorch implementation of MiniGoogLeNet on CIFAR-10 and a study of different dropout settings. It is now a replication of the randomisation tests
+            behind the main paper, with experiments needed to back each claim.
+        </p>
+        <p>
+            <b>Code.</b> Source on <a href="https://github.com/jpacilo/showcase/tree/main/rethinking-generalisation">GitHub</a>, released under the MIT License.
+            Every experiment is in Python (PyTorch, NumPy, SciPy). This page is static HTML that draws their logs with D3. Tests check every number filled into the text
+            against the exported results, and every figure quoted from the paper against the paper.
+        </p>
+        <p>
+            <b>AI Usage.</b> <a href="https://github.com/jpacilo">@jpacilo</a> implemented MiniGoogLeNet, the pre-processing and the
+            original dropout study. The code was refactored and further experiments were added through iterative sessions with Claude Opus 5.5, with all of the outputs reviewed and verified by the author.
+        </p>
+        <p>
+            <b>Reproducibility.</b> MiniGoogLeNet runs used an Apple M3 Pro GPU (PyTorch MPS), seed 0, one run per setting. GPU kernels are not bit-exact,
+            so re-runs may differ slightly. The kernel and Theorem 1 experiments are deterministic.
+            Commands used are in the README.
+        </p>
+    </footer>
+</main>
+</body>
+</html>

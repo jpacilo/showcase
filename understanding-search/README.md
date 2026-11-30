@@ -14,7 +14,7 @@ short_description: Interactive benchmark of search algorithms on the 8-puzzle
 
 An interactive explainer and benchmark of heuristic search on the 8-puzzle. You can step through A*, take its heuristics apart tile by tile, and compare eight solvers against each other. Everything runs in the browser.
 
-**Live demo:** https://huggingface.co/spaces/jpacilo/eight-puzzle
+**Live demo:** https://huggingface.co/spaces/jpacilo/understanding-search
 
 The page has four parts:
 

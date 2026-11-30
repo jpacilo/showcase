@@ -8,7 +8,7 @@ import { loadConfig, links, apply } from "../scripts/config.js";
 const cfg = loadConfig();
 
 test("config/site.yaml has every field", () => {
-    for (const v of [cfg.author, cfg.github?.user, cfg.github?.repo, cfg.huggingface?.user, cfg.huggingface?.space])
+    for (const v of [cfg.author, cfg.github?.user, cfg.github?.repo, cfg.github?.path, cfg.huggingface?.user, cfg.huggingface?.space])
         assert.ok(v, "missing field");
 });
 

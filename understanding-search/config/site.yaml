@@ -4,8 +4,9 @@ author: Joshua Paolo Acilo
 
 github:
     user: jpacilo
-    repo: eight-puzzle
+    repo: showcase
+    path: understanding-search
 
 huggingface:
     user: jpacilo
-    space: eight-puzzle
+    space: understanding-search

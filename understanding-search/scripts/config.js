@@ -29,7 +29,7 @@ export function loadConfig(path = `${root}config/site.yaml`) {
 
 export function links(cfg) {
     return {
-        github: `https://github.com/${cfg.github.user}/${cfg.github.repo}`,
+        github: `https://github.com/${cfg.github.user}/${cfg.github.repo}/tree/main/${cfg.github.path}`,
         space: `https://huggingface.co/spaces/${cfg.huggingface.user}/${cfg.huggingface.space}`,
     };
 }
@@ -37,7 +37,7 @@ export function links(cfg) {
 export function apply(text, cfg) {
     const L = links(cfg);
     return text
-        .replace(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+/g, L.github)
+        .replace(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+(\/tree\/main\/[\w.-]+)?/g, L.github)
         .replace(/https:\/\/huggingface\.co\/spaces\/[\w.-]+\/[\w.-]+/g, L.space);
 }
 

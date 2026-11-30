@@ -1,5 +1,5 @@
 {
-    "name": "eight-puzzle",
+    "name": "understanding-search",
     "version": "1.0.0",
     "description": "Interactive explainer and benchmark of A* and other search algorithms on the 8-puzzle",
     "private": true,

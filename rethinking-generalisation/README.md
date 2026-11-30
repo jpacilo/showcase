@@ -52,6 +52,8 @@ tests/          pytest: model and preprocessing correctness, every claim on the 
 
 ## Reproduce
 
+Run these from this project's folder (`rethinking-generalisation/` if you cloned the showcase repo):
+
 ```sh
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt

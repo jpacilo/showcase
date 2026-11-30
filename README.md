@@ -5,7 +5,7 @@ Technical reports and explainers on AI, algorithms and related topics by Joshua 
 | Project | What it is | Live page |
 |---|---|---|
 | [understanding-search](understanding-search/) | Interactive explainer and benchmark of heuristic search on the 8-puzzle | [Space](https://huggingface.co/spaces/jpacilo/understanding-search) |
-| [rethinking-generalisation](rethinking-generalisation/) | Replication of Zhang et al. (2017) on CIFAR-10 | Not published yet |
+| [rethinking-generalisation](rethinking-generalisation/) | Replication of Zhang et al. (2017) on CIFAR-10 | [Space](https://huggingface.co/spaces/jpacilo/rethinking-generalisation) |
 
 ## Deploying
 

@@ -438,16 +438,18 @@ OPEN ← {s};  CLOSED ← ∅;  g(s) ← 0
 
     <footer class="cols">
         <p>
-            <b>About.</b> Made by <a href="https://github.com/jpacilo">@jpacilo</a>. This extends previous work done in UPD AIP.
-            It showcases performance of different search algorithms using open/closed lists in the eight puzzle, encapsulated in an interactive benchmark.
+            <b>About.</b> Made by <a href="https://github.com/jpacilo">@jpacilo</a>. This extends previous work done at UP Diliman
+            which is a Python implementation of A* with OPEN and CLOSED lists on the eight-puzzle, using three heuristics (h₁, h₂ and h₃). It is now an interactive explainer and
+            benchmark that compares eight solvers, with tests built-in.
         </p>
         <p>
             <b>Code.</b> Source on <a href="https://github.com/jpacilo/showcase/tree/main/understanding-search">GitHub</a>, released under the MIT License.
             Uses plain JavaScript and D3, no build step. Every solver runs in your browser.
         </p>
         <p>
-            <b>AI Usage.</b> <a href="https://github.com/jpacilo">@jpacilo</a> designed and implemented the core search algorithms and heuristics, originally written in Python.
-            They were ported to JavaScript, and the interactive app was built in collaboration with Claude Opus 5.
+            <b>AI Usage.</b> <a href="https://github.com/jpacilo">@jpacilo</a> implemented the original A* search and its three heuristics in Python.
+            The code was then ported to JavaScript. The addition of the other search algorithms, the linear conflict heuristic, and the interactive app were added through iterative sessions with
+            Claude Opus 5.5, with all of the outputs reviewed and verified by the author.
         </p>
         <p>
             <b>Reproducibility.</b> The boards are drawn with a fixed seed of 42. Measured times are wall-clock

@@ -1,0 +1,15 @@
+# Not ready to publish
+/TODO/
+
+# Original coursework and source material, never published
+seed/
+
+# Local environments, caches, editors, OS
+.venv/
+node_modules/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store

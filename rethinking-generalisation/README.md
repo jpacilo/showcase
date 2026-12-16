@@ -14,7 +14,7 @@ short_description: Replicating random-label experiments on CIFAR-10
 
 An interactive replication of Zhang et al. (2017), *Understanding deep learning requires rethinking generalization*. A small Inception network, MiniGoogLeNet, learns CIFAR-10 to about 86% test accuracy, and the same network, unchanged, memorises random labels, shuffled pixels and pure Gaussian noise. The page walks through what that does to the classical explanations of generalisation, and backs each step with an experiment.
 
-**Live demo:** https://huggingface.co/spaces/jpacilo/rethinking-generalisation
+**Live website:** https://huggingface.co/spaces/jpacilo/rethinking-generalisation
 
 The page has eight parts:
 
